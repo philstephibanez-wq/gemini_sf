@@ -7,3 +7,7 @@
 /var/export/*
 !/var/export/.gitkeep
 /.env.local
+
+# secrets locaux — JAMAIS commités
+.env
+.env.local
