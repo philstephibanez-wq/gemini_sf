@@ -1,0 +1,9 @@
+/vendor/
+/var/*
+!/var/cache_chansons/
+/var/cache_chansons/*
+!/var/cache_chansons/.gitkeep
+!/var/export/
+/var/export/*
+!/var/export/.gitkeep
+/.env.local

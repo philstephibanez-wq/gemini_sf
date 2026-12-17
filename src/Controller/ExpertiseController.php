@@ -1,0 +1,116 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Controller;
+
+use App\Service\GeminiMusicAnalyzer;
+use App\Service\PromptLoader;
+use App\Service\StatsTracker;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Attribute\Route;
+use Throwable;
+
+final class ExpertiseController extends AbstractController
+{
+    #[Route('/', name: 'app_expertise', methods: ['GET'])]
+    public function index(
+        Request $request,
+        GeminiMusicAnalyzer $analyzer,
+        PromptLoader $promptLoader,
+        StatsTracker $statsTracker,
+    ): Response {
+        $activeTab     = $request->query->getString('tab', 'expertise') === 'conso' ? 'conso' : 'expertise';
+        $titre         = trim($request->query->getString('titre'));
+        $interprete    = trim($request->query->getString('interprete'));
+        $duree         = trim($request->query->getString('duree'));
+        $selectedModel = trim($request->query->getString('model', $analyzer->getDefaultModel()));
+        $bypassCache   = $request->query->getBoolean('nocache');
+        $format        = trim($request->query->getString('format', 'html'));
+        $lancer        = $request->query->has('go') || ($titre !== '' && $interprete !== '');
+
+        if ($request->query->getBoolean('reset_stats')) {
+            $statsTracker->reset();
+            return $this->redirectToRoute('app_expertise', [
+                'tab'        => 'conso',
+                'titre'      => $titre,
+                'interprete' => $interprete,
+                'duree'      => $duree,
+                'model'      => $selectedModel,
+            ]);
+        }
+
+        $importNotice = null;
+        if ($request->query->getBoolean('import_cache')) {
+            $imp = $statsTracker->importExistingCache();
+            $importNotice = $imp['imported_count'] > 0
+                ? sprintf('%d élément(s) importé(s) depuis le cache local (0 token enregistré pour ces entrées historiques).', $imp['imported_count'])
+                : 'Aucune nouvelle entrée à importer depuis le cache local.';
+        }
+
+        $modelsDisponibles = $analyzer->listAvailableModels();
+        if ($selectedModel === '' || !preg_match('/^[a-zA-Z0-9._-]+$/', $selectedModel)) {
+            $selectedModel = $analyzer->getDefaultModel();
+        }
+
+        $bundle            = null;
+        $jsonlLine         = null;
+        $erreur            = null;
+        $systemInstruction = '';
+
+        try {
+            $systemInstruction = $promptLoader->load();
+            if ($lancer && $activeTab === 'expertise') {
+                if ($titre === '' || $interprete === '') {
+                    $erreur = 'Les champs Titre et Interprète sont obligatoires.';
+                } else {
+                    $bundle    = $analyzer->analyze($titre, $interprete, $duree, $selectedModel, $bypassCache);
+                    $jsonlLine = $analyzer->formatJsonl($titre, $interprete, $duree, $bundle);
+                }
+            }
+        } catch (Throwable $e) {
+            $erreur = $e->getMessage();
+        }
+
+        $stats = ($bundle !== null)
+            ? $statsTracker->record($bundle['model'], $titre, $interprete, $bundle['from_cache'], $bundle['usage'], $bundle['cached_at'])
+            : $statsTracker->load();
+
+        if ($format === 'jsonl' && $jsonlLine !== null) {
+            return new Response(
+                $jsonlLine . "\n",
+                Response::HTTP_OK,
+                ['Content-Type' => 'application/x-ndjson; charset=UTF-8']
+            );
+        }
+
+        $payloadPreview = json_encode([
+            'systemInstruction' => $systemInstruction,
+            'contents'          => [
+                'titre'      => $titre,
+                'interprete' => $interprete,
+                'duree'      => $duree !== '' ? $duree : 'Non fournie',
+            ],
+        ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+        return $this->render('expertise/index.html.twig', [
+            'activeTab'         => $activeTab,
+            'titre'             => $titre,
+            'interprete'        => $interprete,
+            'duree'             => $duree,
+            'selectedModel'     => $selectedModel,
+            'bypassCache'       => $bypassCache,
+            'modelsDisponibles' => $modelsDisponibles,
+            'stats'             => $stats,
+            'systemInstruction' => $systemInstruction,
+            'promptBasename'    => $promptLoader->getPromptBasename(),
+            'payloadPreview'    => (string) $payloadPreview,
+            'rubriques'         => GeminiMusicAnalyzer::RUBRIQUES,
+            'bundle'            => $bundle,
+            'jsonlLine'         => $jsonlLine,
+            'erreur'            => $erreur,
+            'importNotice'      => $importNotice,
+        ]);
+    }
+}

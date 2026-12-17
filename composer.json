@@ -1,0 +1,55 @@
+{
+    "name": "ezstudio/music-doc-gemini",
+    "type": "project",
+    "description": "Mini-application Symfony 8 d'expertise musicologique et discographique via l'API Gemini",
+    "license": "proprietary",
+    "minimum-stability": "stable",
+    "prefer-stable": true,
+    "require": {
+        "php": ">=8.4",
+        "ext-ctype": "*",
+        "ext-iconv": "*",
+        "ext-json": "*",
+        "symfony/asset": "^8.2",
+        "symfony/console": "^8.2.1",
+        "symfony/dotenv": "^8.2.1",
+        "symfony/flex": "^2.12",
+        "symfony/framework-bundle": "^8.2.1",
+        "symfony/http-client": "^8.2.1",
+        "symfony/runtime": "^8.2.1",
+        "symfony/twig-bundle": "^8.2.1",
+        "symfony/yaml": "^8.2.1"
+    },
+    "config": {
+        "allow-plugins": {
+            "php-http/discovery": true,
+            "symfony/flex": true,
+            "symfony/runtime": true
+        },
+        "bump-after-update": true,
+        "sort-packages": true
+    },
+    "autoload": {
+        "psr-4": {
+            "App\\": "src/"
+        }
+    },
+    "scripts": {
+        "auto-scripts": {
+            "cache:clear": "symfony-cmd",
+            "assets:install %PUBLIC_DIR%": "symfony-cmd"
+        },
+        "post-install-cmd": [
+            "@auto-scripts"
+        ],
+        "post-update-cmd": [
+            "@auto-scripts"
+        ]
+    },
+    "extra": {
+        "symfony": {
+            "allow-contrib": false,
+            "require": "8.0.*"
+        }
+    }
+}

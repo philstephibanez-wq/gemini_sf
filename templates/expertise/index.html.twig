@@ -1,0 +1,228 @@
+{% extends 'base.html.twig' %}
+
+{% block body %}
+<nav class="tabs" role="tablist">
+    <a class="tab-btn {{ activeTab == 'expertise' ? 'active' : '' }}"
+       href="{{ path('app_expertise', {tab: 'expertise', titre: titre, interprete: interprete, duree: duree, model: selectedModel}) }}">
+        Expertise
+    </a>
+    <a class="tab-btn {{ activeTab == 'conso' ? 'active' : '' }}"
+       href="{{ path('app_expertise', {tab: 'conso', titre: titre, interprete: interprete, duree: duree, model: selectedModel}) }}">
+        Conso &amp; Tokens ({{ stats.totals.total_tokens|number_format(0, ',', ' ') }} tok)
+    </a>
+</nav>
+
+{% if erreur %}
+    <div class="alert-error"><strong>Erreur :</strong> {{ erreur }}</div>
+{% endif %}
+
+{% if activeTab == 'conso' %}
+    <div class="conso-top">
+        <div>
+            <h2>Suivi local des tokens &amp; requêtes</h2>
+            <p class="conso-note">
+                Cumul des <code>usageMetadata</code> renvoyés par Gemini (les lectures depuis <code>var/cache_chansons/</code> consomment 0 token).
+                Pour le quota officiel du projet et la facturation exacte, consulte Google AI Studio.
+            </p>
+        </div>
+        <div class="conso-actions">
+            <a class="btn-import" href="{{ path('app_expertise', {tab: 'conso', titre: titre, interprete: interprete, duree: duree, model: selectedModel, import_cache: 1}) }}">
+                Importer le cache existant
+            </a>
+            <a class="btn-reset" href="{{ path('app_expertise', {tab: 'conso', titre: titre, interprete: interprete, duree: duree, model: selectedModel, reset_stats: 1}) }}">
+                Réinitialiser le compteur
+            </a>
+        </div>
+    </div>
+
+    {% if importNotice %}
+        <div class="alert-info">{{ importNotice }}</div>
+    {% endif %}
+
+    {% set outTotal = stats.totals.candidates_tokens + stats.totals.thoughts_tokens %}
+    <div class="kpi-grid">
+        <div class="kpi-card"><span class="kpi-label">Appels API</span><span class="kpi-val">{{ stats.totals.api_calls|number_format(0, ',', ' ') }}</span></div>
+        <div class="kpi-card"><span class="kpi-label">Lectures cache</span><span class="kpi-val">{{ stats.totals.cache_hits|number_format(0, ',', ' ') }}</span></div>
+        <div class="kpi-card"><span class="kpi-label">Tokens entrée</span><span class="kpi-val">{{ stats.totals.prompt_tokens|number_format(0, ',', ' ') }}</span></div>
+        <div class="kpi-card"><span class="kpi-label">Tokens sortie (+ réflexion)</span><span class="kpi-val">{{ outTotal|number_format(0, ',', ' ') }}</span></div>
+        <div class="kpi-card"><span class="kpi-label">Total tokens consommés</span><span class="kpi-val accent">{{ stats.totals.total_tokens|number_format(0, ',', ' ') }}</span></div>
+    </div>
+
+    <h3>Par modèle</h3>
+    <table>
+        <thead>
+            <tr>
+                <th>Modèle</th>
+                <th>Appels API</th>
+                <th>Cache</th>
+                <th>Entrée</th>
+                <th>Sortie + Réflexion</th>
+                <th>Total tokens</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% if stats.by_model is empty %}
+                <tr><td colspan="6" class="empty-row">Aucun appel enregistré pour le moment.</td></tr>
+            {% else %}
+                {% for mId, mData in stats.by_model %}
+                    <tr>
+                        <td><strong>{{ mId }}</strong></td>
+                        <td>{{ (mData.api_calls ?? 0)|number_format(0, ',', ' ') }}</td>
+                        <td>{{ (mData.cache_hits ?? 0)|number_format(0, ',', ' ') }}</td>
+                        <td>{{ (mData.prompt_tokens ?? 0)|number_format(0, ',', ' ') }}</td>
+                        <td>{{ ((mData.candidates_tokens ?? 0) + (mData.thoughts_tokens ?? 0))|number_format(0, ',', ' ') }}</td>
+                        <td><strong>{{ (mData.total_tokens ?? 0)|number_format(0, ',', ' ') }}</strong></td>
+                    </tr>
+                {% endfor %}
+            {% endif %}
+        </tbody>
+    </table>
+
+    <h3>Dernières requêtes (25 max)</h3>
+    <table>
+        <thead>
+            <tr>
+                <th>Horodatage UTC</th>
+                <th>Titre — Interprète</th>
+                <th>Modèle</th>
+                <th>Origine</th>
+                <th>Entrée / Sortie</th>
+                <th>Total</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% if stats.history is empty %}
+                <tr><td colspan="6" class="empty-row">Aucune requête dans l'historique.</td></tr>
+            {% else %}
+                {% for h in stats.history|slice(0, 25) %}
+                    {% set outTok = (h.candidates_tokens ?? 0) + (h.thoughts_tokens ?? 0) %}
+                    <tr>
+                        <td class="nowrap">{{ h.timestamp ?? '' }}</td>
+                        <td>{{ h.interprete ? (h.titre ~ ' — ' ~ h.interprete) : h.titre }}</td>
+                        <td class="nowrap">{{ h.model ?? '' }}</td>
+                        <td class="nowrap">
+                            {% if h.from_cache %}
+                                <span class="badge cache">CACHE (0 tok)</span>
+                            {% else %}
+                                <span class="badge api">API</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ (h.prompt_tokens ?? 0)|number_format(0, ',', ' ') }} / {{ outTok|number_format(0, ',', ' ') }}</td>
+                        <td><strong>{{ (h.total_tokens ?? 0)|number_format(0, ',', ' ') }}</strong></td>
+                    </tr>
+                {% endfor %}
+            {% endif %}
+        </tbody>
+    </table>
+{% else %}
+    <form method="get" action="{{ path('app_expertise') }}" class="search-card">
+        <input type="hidden" name="tab" value="expertise">
+        <div class="field">
+            <label for="titre">Titre *</label>
+            <input type="text" id="titre" name="titre" required placeholder="Ex. Sur la route de Memphis" value="{{ titre }}">
+        </div>
+        <div class="field">
+            <label for="interprete">Interprète *</label>
+            <input type="text" id="interprete" name="interprete" required placeholder="Ex. Eddy Mitchell" value="{{ interprete }}">
+        </div>
+        <div class="field">
+            <label for="duree">Durée <span class="opt">(optionnel)</span></label>
+            <input type="text" id="duree" name="duree" placeholder="Ex. 02:52" value="{{ duree }}">
+        </div>
+        <div class="field">
+            <label for="model">Modèle Gemini</label>
+            <select id="model" name="model">
+                {% for id, label in modelsDisponibles %}
+                    <option value="{{ id }}" {{ id == selectedModel ? 'selected' : '' }}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="action-slot">
+            <button type="submit" name="go" value="1" class="btn-go">GO</button>
+            <div class="loading-wheel" role="status" aria-live="polite" aria-label="Analyse en cours">
+                <div class="spinner"></div>
+            </div>
+        </div>
+        <div class="form-options">
+            <label>
+                <input type="checkbox" name="nocache" value="1" {{ bypassCache ? 'checked' : '' }}>
+                Ignorer le cache local (forcer un nouvel appel API)
+            </label>
+        </div>
+    </form>
+
+    {% if bundle and jsonlLine %}
+        <div class="result-head">
+            <h2>{{ duree ? (titre ~ ' — ' ~ interprete ~ ' (' ~ duree ~ ')') : (titre ~ ' — ' ~ interprete) }}</h2>
+            <span class="meta-pill">
+                Modèle : {{ bundle.model }} · {{ bundle.from_cache ? 'Cache local' : 'Appel API' }} · {{ (bundle.usage.total_tokens ?? 0) }} tok
+            </span>
+        </div>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Item #</th>
+                    <th>Valeur trouvée</th>
+                    <th>Référence</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for cle, libelle in rubriques %}
+                    {% set entry = bundle.items[cle] %}
+                    <tr>
+                        <td class="col-item"><strong>{{ libelle }}</strong></td>
+                        <td class="col-val">{{ entry.valeur }}</td>
+                        <td class="col-ref">
+                            <div class="ref-detail">{{ entry.detail }}</div>
+                            {% if entry.refs is not empty %}
+                                <div class="ref-links">
+                                    <select class="ref-select" aria-label="Sources pour {{ libelle }}">
+                                        <option value="">— {{ entry.refs|length }} source(s) de référence —</option>
+                                        {% for r in entry.refs %}
+                                            <option value="{{ r.url }}" title="{{ r.url }}">{{ r.label }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        {% if bundle.sources is not empty %}
+            <details class="sources-box">
+                <summary>Toutes les sources web consultées ({{ bundle.sources|length }})</summary>
+                <ul>
+                    {% for src in bundle.sources %}
+                        <li>
+                            <a href="{{ src.url }}" title="{{ src.url }}" target="_blank" rel="noopener noreferrer">{{ src.title }}</a>
+                            <span class="src-host">({{ src.label }})</span>
+                        </li>
+                    {% endfor %}
+                </ul>
+            </details>
+        {% endif %}
+
+        <div class="jsonl-header">
+            <h3>Sortie JSONL (1 ligne)</h3>
+            <button type="button" class="btn-copy" data-copy-target="jsonl-output">Copier JSONL</button>
+        </div>
+        <pre class="jsonl" id="jsonl-output">{{ jsonlLine }}</pre>
+    {% endif %}
+
+    {% if systemInstruction %}
+        <details class="sources-box prompt-box">
+            <summary>Prompt système chargé ({{ promptBasename }})</summary>
+            <div class="jsonl-header">
+                <h3>Instruction système</h3>
+                <button type="button" class="btn-copy" data-copy-target="prompt-output">Copier Prompt</button>
+            </div>
+            <pre class="jsonl" id="prompt-output">{{ systemInstruction }}</pre>
+            <h3>Charge utile complète (aperçu)</h3>
+            <pre class="jsonl">{{ payloadPreview }}</pre>
+        </details>
+    {% endif %}
+{% endif %}
+{% endblock %}
