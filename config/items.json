@@ -1,0 +1,107 @@
+{
+  "schema": "ezstudio.gemini.items.v1",
+  "comment": "Source de vérité des items de la fiche. whitelist non vide = seuls ces items ; blacklist = retirés ensuite. Un item absent des deux listes est actif si enabled != false.",
+  "items": [
+    {
+      "id": "1",
+      "label": "1 — Enregistrement",
+      "jsonl_type": "recording",
+      "enabled": true,
+      "llm": false,
+      "description": "Enregistrement (titre/artiste — fourni par l'utilisateur, non demandé au LLM)"
+    },
+    {
+      "id": "1a",
+      "label": "1a — Parolier",
+      "jsonl_type": "list",
+      "enabled": true,
+      "description": "Parolier"
+    },
+    {
+      "id": "1b",
+      "label": "1b — Compositeur",
+      "jsonl_type": "list",
+      "enabled": true,
+      "description": "Compositeur"
+    },
+    {
+      "id": "1c",
+      "label": "1c — Arrangeur",
+      "jsonl_type": "list",
+      "enabled": true,
+      "description": "Arrangeur"
+    },
+    {
+      "id": "2",
+      "label": "2 — Durée",
+      "jsonl_type": "duration_seconds",
+      "enabled": true,
+      "description": "Durée (si une durée est fournie, compare-la avec la durée de référence connue comme indice non bloquant ; sinon indique la durée de référence trouvée)"
+    },
+    {
+      "id": "3",
+      "label": "3 — Signature rythmique / Mesure",
+      "jsonl_type": "meter",
+      "enabled": true,
+      "description": "Signature rythmique / Mesure (ex. 4/4, 3/4, 6/8)"
+    },
+    {
+      "id": "4",
+      "label": "4 — Tempo et unité de pulsation",
+      "jsonl_type": "tempo",
+      "enabled": true,
+      "description": "Tempo et unité de pulsation (BPM et figure de note)"
+    },
+    {
+      "id": "5",
+      "label": "5 — Tonalité",
+      "jsonl_type": "key",
+      "enabled": true,
+      "description": "Tonalité (ex. Do majeur, La mineur)"
+    },
+    {
+      "id": "5a",
+      "label": "5a — Capo (capodastre et case)",
+      "jsonl_type": "plain",
+      "enabled": true,
+      "description": "Capodastre et case (capo) : cherche les mentions de capo / capodastre / fret sur les grilles et partitions guitare ; déduis la case si possible (ex. forme Do + capo 3 = Mi bémol majeur) et précise dans \"detail\" si attestée ou déduite. Le capo s'interprète DANS l'accordage donné en \"5b\" (jamais en standard implicite)."
+    },
+    {
+      "id": "5b",
+      "label": "5b — Accordage (tuning)",
+      "jsonl_type": "plain",
+      "enabled": true,
+      "description": "Accordage (tuning) de guitare usuel : ex. \"standard (EADGBE)\", \"Drop D (DADGBE)\", \"Open G (DGDGBD)\", \"DADGAD\" ; mets \"standard (EADGBE)\" si aucune source n'atteste d'alternatif"
+    },
+    {
+      "id": "6",
+      "label": "6 — Genre et sous-genre",
+      "jsonl_type": "list",
+      "enabled": true,
+      "description": "Genre et sous-genre"
+    },
+    {
+      "id": "7",
+      "label": "7 — Voix principale",
+      "jsonl_type": "plain",
+      "enabled": true,
+      "description": "Voix principale (tessiture, timbre, rôle)"
+    },
+    {
+      "id": "8",
+      "label": "8 — Autres voix",
+      "jsonl_type": "list",
+      "enabled": true,
+      "description": "Autres voix (chœurs, doublages, interventions vocales)"
+    },
+    {
+      "id": "9",
+      "label": "9 — Instruments",
+      "jsonl_type": "list",
+      "enabled": true,
+      "description": "Instruments (instrumentation présente sur l'enregistrement)"
+    }
+  ],
+  "whitelist": [],
+  "blacklist": []
+}

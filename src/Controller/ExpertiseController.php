@@ -4,11 +4,13 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Service\GeminiMusicAnalyzer;
+use App\Service\ItemsConfig;
 use App\Service\PromptLoader;
 use App\Service\StatsTracker;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Routing\Attribute\Route;
 use Throwable;
 
@@ -20,6 +22,8 @@ final class ExpertiseController extends AbstractController
         GeminiMusicAnalyzer $analyzer,
         PromptLoader $promptLoader,
         StatsTracker $statsTracker,
+        #[Autowire('%app.items_file%')]
+        string $itemsFile,
     ): Response {
         $activeTab     = $request->query->getString('tab', 'expertise') === 'conso' ? 'conso' : 'expertise';
         $titre         = trim($request->query->getString('titre'));
@@ -106,7 +110,7 @@ final class ExpertiseController extends AbstractController
             'systemInstruction' => $systemInstruction,
             'promptBasename'    => $promptLoader->getPromptBasename(),
             'payloadPreview'    => (string) $payloadPreview,
-            'rubriques'         => GeminiMusicAnalyzer::RUBRIQUES,
+            'rubriques'         => ItemsConfig::rubriques($itemsFile),
             'bundle'            => $bundle,
             'jsonlLine'         => $jsonlLine,
             'erreur'            => $erreur,

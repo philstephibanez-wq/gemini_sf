@@ -89,7 +89,7 @@ dans `src/Service/GeminiMusicAnalyzer.php` (la table Twig itère sur `RUBRIQUES`
 
 ### 🎸 Item 5a — Capo
 
-Défini dans le prompt (`config/prompts/prompt-1797150253965.txt`, clé `"5a"`) :
+Défini dans le contrat déclaratif `config/items.json` (clé `"5a"`), injecté dans le prompt `config/prompts/prompt.txt` via les tokens `{{ITEMS_KEYS}}` / `{{ITEMS_DEFS}}` :
 le modèle cherche les mentions de capo/capodastre sur grilles et partitions,
 renvoie la case (`"capo 3"`, `"aucun"`…) et précise dans `detail` si la case est
 **attestée** ou **déduite** par transposition (formes d'accords ouvertes + capo).
@@ -100,6 +100,16 @@ renvoie la case (`"capo 3"`, `"aucun"`…) et précise dans `detail` si la case 
 ### 🎸 Item 5b — Accordage (tuning)
 
 Clé `"5b"` dans le prompt : accordage usuel du morceau (`"standard (EADGBE)"`, `"Drop D"`, `"Open G"`, `"DADGAD"`…), `"standard (EADGBE)"` par défaut si rien n'est attesté. **Règle de cohérence** : le capo (`5a`) s'interprète dans l'accordage donné par `5b`, jamais en standard implicite.
+
+## ⚙️ Configuration 100 % déclarative (versionnée dans git)
+
+| Fichier | Rôle |
+|---|---|
+| `config/prompts/prompt.txt` | prompt système éditable ; tokens `{{ITEMS_KEYS}}`, `{{ITEMS_DEFS}}`, `{{SOURCES_HINT}}` remplacés à chaque chargement |
+| `config/items.json` | contrat des items (ordre, libellés, types, `enabled`, `llm`, `description`) + **whitelist/blacklist d'items** |
+| `config/sources.json` | **whitelist/blacklist de domaines sources** (match `exact`/`subdomains`, blacklist `exclude`/`penalize`) — filtre les références (grounding + URLs du LLM) et alimente le hint du prompt |
+
+Le cache des réponses est keyé par le **hash du prompt généré** : modifier `items.json`/`sources.json` change le prompt, donc invalide automatiquement le cache. Historique complet via git.
 
 ## ⚙️ Configuration
 

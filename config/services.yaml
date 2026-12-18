@@ -2,7 +2,9 @@ parameters:
     app.cache_dir: '%kernel.project_dir%/var/cache_chansons'
     app.stats_file: '%kernel.project_dir%/var/cache_chansons/stats.json'
     app.jsonl_file: '%kernel.project_dir%/var/export/fiche_chanson.jsonl'
-    app.prompt_file: '%kernel.project_dir%/config/prompts/prompt-1797150253965.txt'
+    app.prompt_file: '%kernel.project_dir%/config/prompts/prompt.txt'
+    app.items_file: '%kernel.project_dir%/config/items.json'
+    app.sources_file: '%kernel.project_dir%/config/sources.json'
     app.gemini_api_key: '%env(string:GEMINI_API_KEY)%'
     app.gemini_default_model: '%env(string:GEMINI_DEFAULT_MODEL)%'
 
@@ -21,6 +23,8 @@ services:
     App\Service\PromptLoader:
         arguments:
             $promptFile: '%app.prompt_file%'
+            $itemsFile: '%app.items_file%'
+            $sourcesFile: '%app.sources_file%'
 
     App\Service\StatsTracker:
         arguments:
@@ -34,3 +38,5 @@ services:
             $apiKey: '%app.gemini_api_key%'
             $defaultModel: '%app.gemini_default_model%'
             $cacheDir: '%app.cache_dir%'
+            $itemsFile: '%app.items_file%'
+            $sourcesFile: '%app.sources_file%'

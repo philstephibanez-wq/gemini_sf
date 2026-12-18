@@ -13,28 +13,6 @@ use Throwable;
  */
 final readonly class GeminiMusicAnalyzer
 {
-    /** @var list<non-empty-string> */
-    private const array CLES_ORDRE = [
-        '1', '1a', '1b', '1c', '2', '3', '4', '5', '5a', '5b', '6', '7', '8', '9',
-    ];
-
-    public const array RUBRIQUES = [
-        '1'  => '1 — Enregistrement',
-        '1a' => '1a — Parolier',
-        '1b' => '1b — Compositeur',
-        '1c' => '1c — Arrangeur',
-        '2'  => '2 — Durée',
-        '3'  => '3 — Signature rythmique / Mesure',
-        '4'  => '4 — Tempo et unité de pulsation',
-        '5'  => '5 — Tonalité',
-        '5a' => '5a — Capo (capodastre et case)',
-        '5b' => '5b — Accordage (tuning)',
-        '6'  => '6 — Genre et sous-genre',
-        '7'  => '7 — Voix principale',
-        '8'  => '8 — Autres voix',
-        '9'  => '9 — Instruments',
-    ];
-
     public function __construct(
         private HttpClientInterface $httpClient,
         private PromptLoader $promptLoader,
@@ -42,7 +20,15 @@ final readonly class GeminiMusicAnalyzer
         private string $apiKey,
         private string $defaultModel,
         private string $cacheDir,
+        private string $itemsFile,
+        private string $sourcesFile,
     ) {
+    }
+
+    /** @var list<non-empty-string> — items actifs, ordre du contrat déclaratif config/items.json */
+    private function cles(): array
+    {
+        return ItemsConfig::ids($this->itemsFile);
     }
 
     public function getDefaultModel(): string
@@ -227,7 +213,7 @@ final readonly class GeminiMusicAnalyzer
         }
 
         $resultatNormalise = [];
-        foreach (self::CLES_ORDRE as $cle) {
+        foreach ($this->cles() as $cle) {
             $item = $fiche[$cle] ?? null;
             $rawUrls = (is_array($item) && isset($item['urls']) && is_array($item['urls'])) ? $item['urls'] : [];
             $rawValeur = is_array($item) && array_key_exists('valeur', $item) ? $item['valeur'] : null;
@@ -515,7 +501,8 @@ final readonly class GeminiMusicAnalyzer
         foreach ($chunks as $idx => $chunk) {
             $uri   = trim((string) ($chunk['web']['uri'] ?? ''));
             $title = trim((string) ($chunk['web']['title'] ?? ''));
-            if ($uri === '') {
+            // Whitelist/blacklist déclarative des domaines sources (config/sources.json)
+            if ($uri === '' || !SourcesConfig::isAllowed($this->sourcesFile, $uri)) {
                 continue;
             }
             $baseLabel = $this->formatLinkLabel($uri, $title);
@@ -547,7 +534,7 @@ final readonly class GeminiMusicAnalyzer
         }
 
         $itemsEnrichis = [];
-        foreach (self::CLES_ORDRE as $cle) {
+        foreach ($this->cles() as $cle) {
             if (!isset($items[$cle])) {
                 continue;
             }
@@ -585,7 +572,7 @@ final readonly class GeminiMusicAnalyzer
 
             foreach (($item['urls'] ?? []) as $rawUrl) {
                 $u = trim((string) $rawUrl);
-                if ($u !== '' && filter_var($u, FILTER_VALIDATE_URL)) {
+                if ($u !== '' && filter_var($u, FILTER_VALIDATE_URL) && SourcesConfig::isAllowed($this->sourcesFile, $u)) {
                     $appendRef($u, $this->formatLinkLabel($u));
                 }
             }

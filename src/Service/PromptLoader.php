@@ -12,6 +12,8 @@ final readonly class PromptLoader
 {
     public function __construct(
         private string $promptFile,
+        private string $itemsFile,
+        private string $sourcesFile,
     ) {
     }
 
@@ -43,6 +45,18 @@ final readonly class PromptLoader
         if ($content === '') {
             throw new RuntimeException('Le fichier de prompt est vide : ' . $this->promptFile);
         }
+
+        // Moteur 100 % déclaratif : les clés d'items du prompt sont générées
+        // depuis le contrat config/items.json (whitelist/blacklist appliquées).
+        $content = str_replace(
+            ['{{ITEMS_KEYS}}', '{{ITEMS_DEFS}}', '{{SOURCES_HINT}}'],
+            [
+                ItemsConfig::promptKeys($this->itemsFile),
+                ItemsConfig::promptDefinitions($this->itemsFile),
+                'Domaines de référence privilégiés (whitelist) : ' . implode(', ', SourcesConfig::domains($this->sourcesFile)),
+            ],
+            $content
+        );
 
         return $content;
     }
