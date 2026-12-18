@@ -3,8 +3,9 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
-use App\Service\GeminiMusicAnalyzer;
-use App\Service\ItemsConfig;
+use App\Service\ProfileExpertiseEngine;
+use App\Service\ProfileItemsContract;
+use App\Service\PlatformCatalogReader;
 use App\Service\PromptLoader;
 use App\Service\StatsTracker;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -14,14 +15,15 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Routing\Attribute\Route;
 use Throwable;
 
-final class ExpertiseController extends AbstractController
+final class ProfileController extends AbstractController
 {
     #[Route('/', name: 'app_expertise', methods: ['GET'])]
     public function index(
         Request $request,
-        GeminiMusicAnalyzer $analyzer,
+        ProfileExpertiseEngine $expert,
         PromptLoader $promptLoader,
         StatsTracker $statsTracker,
+        PlatformCatalogReader $catalog,
         #[Autowire('%app.items_file%')]
         string $itemsFile,
     ): Response {
@@ -29,7 +31,7 @@ final class ExpertiseController extends AbstractController
         $titre         = trim($request->query->getString('titre'));
         $interprete    = trim($request->query->getString('interprete'));
         $duree         = trim($request->query->getString('duree'));
-        $selectedModel = trim($request->query->getString('model', $analyzer->getDefaultModel()));
+        $selectedModel = trim($request->query->getString('model', $expert->getDefaultModel()));
         $bypassCache   = $request->query->getBoolean('nocache');
         $format        = trim($request->query->getString('format', 'html'));
         $lancer        = $request->query->has('go') || ($titre !== '' && $interprete !== '');
@@ -53,15 +55,30 @@ final class ExpertiseController extends AbstractController
                 : 'Aucune nouvelle entrée à importer depuis le cache local.';
         }
 
-        $modelsDisponibles = $analyzer->listAvailableModels();
+        $modelsDisponibles = $expert->listAvailableModels();
         if ($selectedModel === '' || !preg_match('/^[a-zA-Z0-9._-]+$/', $selectedModel)) {
-            $selectedModel = $analyzer->getDefaultModel();
+            $selectedModel = $expert->getDefaultModel();
         }
 
         $bundle            = null;
         $jsonlLine         = null;
         $erreur            = null;
         $systemInstruction = '';
+        $catalogMatches    = [];
+        $catalogSong       = null;
+        $catalogAll        = $catalog->listAll();
+
+        // Ancre catalogue plateforme (LECTURE SEULE) : sha -> titre/artiste/empreinte
+        $sha = trim($request->query->getString('sha'));
+        if ($sha !== '') {
+            $catalogSong = $catalog->findBySha($sha);
+            if ($catalogSong !== null) {
+                $titre = $catalogSong['title'];
+                $interprete = $catalogSong['artist'];
+            }
+        } elseif ($titre !== '' && $interprete !== '') {
+            $catalogMatches = $catalog->search($titre, $interprete);
+        }
 
         try {
             $systemInstruction = $promptLoader->load();
@@ -69,8 +86,10 @@ final class ExpertiseController extends AbstractController
                 if ($titre === '' || $interprete === '') {
                     $erreur = 'Les champs Titre et Interprète sont obligatoires.';
                 } else {
-                    $bundle    = $analyzer->analyze($titre, $interprete, $duree, $selectedModel, $bypassCache);
-                    $jsonlLine = $analyzer->formatJsonl($titre, $interprete, $duree, $bundle);
+                    $audioSha = $catalogSong['audio_sha256'] ?? null;
+                    $audioFp  = $catalogSong['audio_fingerprint'] ?? null;
+                    $bundle    = $expert->expertiser($titre, $interprete, $duree, $selectedModel, $bypassCache, $audioSha, $audioFp);
+                    $jsonlLine = $expert->formatJsonl($titre, $interprete, $duree, $bundle);
                 }
             }
         } catch (Throwable $e) {
@@ -98,7 +117,7 @@ final class ExpertiseController extends AbstractController
             ],
         ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
-        return $this->render('expertise/index.html.twig', [
+        return $this->render('profile/index.html.twig', [
             'activeTab'         => $activeTab,
             'titre'             => $titre,
             'interprete'        => $interprete,
@@ -110,8 +129,12 @@ final class ExpertiseController extends AbstractController
             'systemInstruction' => $systemInstruction,
             'promptBasename'    => $promptLoader->getPromptBasename(),
             'payloadPreview'    => (string) $payloadPreview,
-            'rubriques'         => ItemsConfig::rubriques($itemsFile),
+            'rubriques'         => ProfileItemsContract::rubriques($itemsFile),
             'bundle'            => $bundle,
+            'catalogMatches'    => $catalogMatches,
+            'catalogSong'       => $catalogSong,
+            'catalogAll'        => $catalogAll,
+            'catalogEnabled'    => $catalog->isEnabled(),
             'jsonlLine'         => $jsonlLine,
             'erreur'            => $erreur,
             'importNotice'      => $importNotice,

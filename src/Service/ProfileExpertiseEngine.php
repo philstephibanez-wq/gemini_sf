@@ -11,7 +11,7 @@ use Throwable;
 /**
  * Service métier d'interrogation de l'API Gemini (Google Search Grounding + cache SHA-256).
  */
-final readonly class GeminiMusicAnalyzer
+final readonly class ProfileExpertiseEngine
 {
     public function __construct(
         private HttpClientInterface $httpClient,
@@ -25,10 +25,10 @@ final readonly class GeminiMusicAnalyzer
     ) {
     }
 
-    /** @var list<non-empty-string> — items actifs, ordre du contrat déclaratif config/items.json */
+    /** @var list<non-empty-string> — items actifs, ordre du contrat déclaratif contracts/PROFILE_ITEMS.json */
     private function cles(): array
     {
-        return ItemsConfig::ids($this->itemsFile);
+        return ProfileItemsContract::ids($this->itemsFile);
     }
 
     public function getDefaultModel(): string
@@ -83,7 +83,9 @@ final readonly class GeminiMusicAnalyzer
                     continue;
                 }
                 $shortId = substr($name, strlen('models/'));
-                if (preg_match('/(embedding|imagen|veo|lyria|aqa|tts)/i', $shortId)) {
+                // Modèles incompatibles avec notre expert (grounding seul) :
+                // computer-use exige l'outil Computer Use -> HTTP 400, on les exclut.
+                if (preg_match('/(embedding|imagen|veo|lyria|aqa|tts|computer-use)/i', $shortId)) {
                     continue;
                 }
                 $display = (string) ($m['displayName'] ?? $shortId);
@@ -108,12 +110,14 @@ final readonly class GeminiMusicAnalyzer
      *
      * @return array<string, mixed>
      */
-    public function analyze(
+    public function expertiser(
         string $titre,
         string $interprete,
         string $duree = '',
         ?string $model = null,
-        bool $bypassCache = false
+        bool $bypassCache = false,
+        ?string $audioSha = null,
+        ?string $audioFingerprint = null
     ): array {
         if ($this->apiKey === '') {
             throw new RuntimeException("Variable d'environnement GEMINI_API_KEY manquante dans .env ou .env.local.");
@@ -121,7 +125,7 @@ final readonly class GeminiMusicAnalyzer
 
         $selectedModel = ($model !== null && $model !== '') ? $model : $this->defaultModel;
         $promptText    = $this->promptLoader->load();
-        $cacheFile     = $this->getCacheFilePath($titre, $interprete, $duree, $selectedModel, $promptText);
+        $cacheFile     = $this->getCacheFilePath($titre, $interprete, $duree, $selectedModel, $promptText, $audioSha ?? '');
 
         if (!$bypassCache && is_file($cacheFile)) {
             $cached = json_decode((string) file_get_contents($cacheFile), true);
@@ -157,6 +161,9 @@ final readonly class GeminiMusicAnalyzer
                                 'titre'      => $titre,
                                 'interprete' => $interprete,
                                 'duree'      => $duree !== '' ? $duree : null,
+                                // ancre catalogue plateforme (lecture seule) : version exacte de l'enregistrement
+                                'audio_sha256' => $audioSha,
+                                'audio_fingerprint' => $audioFingerprint !== null ? mb_substr($audioFingerprint, 0, 64) . '…' : null,
                             ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
                         ],
                     ],
@@ -251,6 +258,8 @@ final readonly class GeminiMusicAnalyzer
             'from_cache' => false,
             'cached_at'  => gmdate('c'),
             'model'      => $selectedModel,
+            'audio_sha256' => $audioSha,
+            'audio_fingerprint' => $audioFingerprint,
         ];
 
         file_put_contents(
@@ -272,6 +281,8 @@ final readonly class GeminiMusicAnalyzer
             'titre'      => $titre,
             'interprete' => $interprete,
             'duree'      => $duree !== '' ? $duree : null,
+            'audio_sha256' => $bundle['audio_sha256'] ?? null,
+            'audio_fingerprint' => $bundle['audio_fingerprint'] ?? null,
             'model'      => $bundle['model'],
             'from_cache' => $bundle['from_cache'],
             'usage'      => $bundle['usage'],
@@ -290,7 +301,8 @@ final readonly class GeminiMusicAnalyzer
         string $interprete,
         string $duree,
         string $model,
-        string $systemInstruction
+        string $systemInstruction,
+        string $audioSha = ''
     ): string {
         $this->statsTracker->ensureCacheDir();
         $norm = static fn(string $s): string => mb_strtolower(trim(preg_replace('/\s+/', ' ', $s) ?? $s), 'UTF-8');
@@ -302,6 +314,7 @@ final readonly class GeminiMusicAnalyzer
             $norm($titre),
             $norm($interprete),
             $norm($duree),
+            $norm($audioSha), // ancre catalogue : une autre version = un autre cache
         ]);
 
         return $this->cacheDir . '/' . hash('sha256', $key) . '.json';
@@ -527,20 +540,20 @@ final readonly class GeminiMusicAnalyzer
         foreach ($chunks as $idx => $chunk) {
             $uri   = trim((string) ($chunk['web']['uri'] ?? ''));
             $title = trim((string) ($chunk['web']['title'] ?? ''));
-            // Whitelist/blacklist déclarative des domaines sources (config/sources.json).
+            // Whitelist/blacklist déclarative des domaines sources (contracts/PROFILE_SOURCES.json).
             // Consulté mais NON retenu -> gardé à part (liste exhaustive "consultés").
             if ($uri === '') {
                 continue;
             }
             $effHost = $this->effectiveHost($uri);
-            if ($effHost === null || !SourcesConfig::isAllowedHost($this->sourcesFile, $effHost)) {
+            if ($effHost === null || !ProfileSourcesContract::isAllowedHost($this->sourcesFile, $effHost)) {
                 if (!isset($seenGlobalUrl[$uri])) {
                     $seenGlobalUrl[$uri] = true;
                     $sourcesFiltrees[] = [
                         'title' => $title !== '' ? $title : $uri,
                         'label' => $this->formatLinkLabel($uri, $title),
                         'url'   => $uri,
-                        'motif' => ($effHost !== null && SourcesConfig::isPenalizedHost($this->sourcesFile, $effHost)) ? 'blacklist (pénalisé)' : 'hors whitelist',
+                        'motif' => ($effHost !== null && ProfileSourcesContract::isPenalizedHost($this->sourcesFile, $effHost)) ? 'blacklist (pénalisé)' : 'hors whitelist',
                     ];
                 }
                 continue;
@@ -618,14 +631,14 @@ final readonly class GeminiMusicAnalyzer
                     continue;
                 }
                 $effHost = $this->effectiveHost($u);
-                if ($effHost === null || !SourcesConfig::isAllowedHost($this->sourcesFile, $effHost)) {
+                if ($effHost === null || !ProfileSourcesContract::isAllowedHost($this->sourcesFile, $effHost)) {
                     if (!isset($seenGlobalUrl[$u])) {
                         $seenGlobalUrl[$u] = true;
                         $sourcesFiltrees[] = [
                             'title' => $u,
                             'label' => $this->formatLinkLabel($u),
                             'url'   => $u,
-                            'motif' => ($effHost !== null && SourcesConfig::isPenalizedHost($this->sourcesFile, $effHost)) ? 'blacklist (pénalisé)' : 'hors whitelist',
+                            'motif' => ($effHost !== null && ProfileSourcesContract::isPenalizedHost($this->sourcesFile, $effHost)) ? 'blacklist (pénalisé)' : 'hors whitelist',
                         ];
                     }
                     continue;

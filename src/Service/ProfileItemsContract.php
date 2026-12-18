@@ -7,7 +7,7 @@ namespace App\Service;
 use RuntimeException;
 
 /**
- * Source de vérité déclarative des items de la fiche (config/items.json).
+ * Source de vérité déclarative des items de la fiche (contracts/PROFILE_ITEMS.json).
  *
  * - items : liste ordonnée avec libellé + type JSONL + flag enabled.
  * - whitelist (non vide) : seuls ces items sont actifs.
@@ -15,7 +15,7 @@ use RuntimeException;
  * - flag "llm": false (ex. item 1) : l'item est normalisé/affiché mais
  *   JAMAIS demandé au LLM (le prompt ne contient que les items llm=true).
  */
-final class ItemsConfig
+final class ProfileItemsContract
 {
     /** @var array<string, array{items: array, ids: list<string>, labels: array<string,string>, llmIds: list<string>}> */
     private static array $cache = [];
@@ -64,7 +64,7 @@ final class ItemsConfig
             throw new RuntimeException('Contrat items introuvable ou illisible : ' . $file);
         }
         $decoded = json_decode((string) file_get_contents($file), true);
-        if (!is_array($decoded) || ($decoded['schema'] ?? null) !== 'ezstudio.gemini.items.v1' || !is_array($decoded['items'] ?? null)) {
+        if (!is_array($decoded) || ($decoded['schema'] ?? null) !== 'ezstudio.profile.items.v1' || !is_array($decoded['items'] ?? null)) {
             throw new RuntimeException('Contrat items invalide : ' . $file);
         }
 

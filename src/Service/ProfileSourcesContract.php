@@ -7,14 +7,14 @@ namespace App\Service;
 use RuntimeException;
 
 /**
- * Whitelist/blacklist déclarative des domaines sources (config/sources.json).
+ * Whitelist/blacklist déclarative des domaines sources (contracts/PROFILE_SOURCES.json).
  *
  * - whitelist non vide : seuls les domaines qui matchent (exact ou sous-domaines)
  *   sont retenus comme références.
  * - blacklist : mode "exclude" = l'URL est rejetée ; mode "penalize" = conservée
  *   mais pénalisée (non prioritaire dans l'affichage).
  */
-final class SourcesConfig
+final class ProfileSourcesContract
 {
     /** @var array<string, array{whitelist: list<array{domain:string,match:string}>, blacklist: list<array{domain:string,match:string,mode:string}>, domains: list<string>}> */
     private static array $cache = [];
@@ -98,7 +98,7 @@ final class SourcesConfig
             throw new RuntimeException('Contrat sources introuvable ou illisible : ' . $file);
         }
         $decoded = json_decode((string) file_get_contents($file), true);
-        if (!is_array($decoded) || ($decoded['schema'] ?? null) !== 'ezstudio.gemini.sources.v1') {
+        if (!is_array($decoded) || ($decoded['schema'] ?? null) !== 'ezstudio.profile.sources.v1') {
             throw new RuntimeException('Contrat sources invalide : ' . $file);
         }
         $norm = static function (array $list, array $required): array {

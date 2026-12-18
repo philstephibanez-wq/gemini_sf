@@ -47,13 +47,13 @@ final readonly class PromptLoader
         }
 
         // Moteur 100 % déclaratif : les clés d'items du prompt sont générées
-        // depuis le contrat config/items.json (whitelist/blacklist appliquées).
+        // depuis le contrat contracts/PROFILE_ITEMS.json (whitelist/blacklist appliquées).
         $content = str_replace(
             ['{{ITEMS_KEYS}}', '{{ITEMS_DEFS}}', '{{SOURCES_HINT}}'],
             [
-                ItemsConfig::promptKeys($this->itemsFile),
-                ItemsConfig::promptDefinitions($this->itemsFile),
-                'Domaines de référence privilégiés (whitelist) : ' . implode(', ', SourcesConfig::domains($this->sourcesFile)),
+                ProfileItemsContract::promptKeys($this->itemsFile),
+                ProfileItemsContract::promptDefinitions($this->itemsFile),
+                'Domaines de référence privilégiés (whitelist) : ' . implode(', ', ProfileSourcesContract::domains($this->sourcesFile)),
             ],
             $content
         );

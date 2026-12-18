@@ -1,5 +1,5 @@
 {
-  "schema": "ezstudio.gemini.items.v1",
+  "schema": "ezstudio.profile.items.v1",
   "comment": "Source de vérité des items de la fiche. whitelist non vide = seuls ces items ; blacklist = retirés ensuite. Un item absent des deux listes est actif si enabled != false.",
   "items": [
     {

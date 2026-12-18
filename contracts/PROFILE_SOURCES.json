@@ -1,5 +1,5 @@
 {
-  "schema": "ezstudio.gemini.sources.v1",
+  "schema": "ezstudio.profile.sources.v1",
   "comment": "Whitelist/blacklist de domaines sources pour les références (grounding + urls du LLM). whitelist non vide = seuls ces domaines sont retenus (match exact ou sous-domaines). blacklist : mode exclude = rejeté, penalize = conservé mais non mis en avant.",
   "whitelist": [
     {

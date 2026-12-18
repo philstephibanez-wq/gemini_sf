@@ -2,9 +2,15 @@ parameters:
     app.cache_dir: '%kernel.project_dir%/var/cache_chansons'
     app.stats_file: '%kernel.project_dir%/var/cache_chansons/stats.json'
     app.jsonl_file: '%kernel.project_dir%/var/export/fiche_chanson.jsonl'
-    app.prompt_file: '%kernel.project_dir%/config/prompts/prompt.txt'
-    app.items_file: '%kernel.project_dir%/config/items.json'
-    app.sources_file: '%kernel.project_dir%/config/sources.json'
+    app.prompt_file: '%kernel.project_dir%/contracts/engines/gemini.v1.txt'
+    app.items_file: '%kernel.project_dir%/contracts/PROFILE_ITEMS.json'
+    app.sources_file: '%kernel.project_dir%/contracts/PROFILE_SOURCES.json'
+    app.fpcalc_path: '%env(default::FP CALC_PATH)%'
+    app.ffprobe_path: '%env(default::FFPROBE_PATH)%'
+    app.acoustid_api_key: '%env(default::ACOUSTID_API_KEY)%'
+    app.uploads_dir: '%kernel.project_dir%/var/uploads'
+    ezs_platform_db_default: 'H:/EZStudio_plateforme/data/databases/EZS_Lab.sqlite'
+    app.platform_db: '%env(default:ezs_platform_db_default:PLATFORM_DB)%'
     app.gemini_api_key: '%env(string:GEMINI_API_KEY)%'
     app.gemini_default_model: '%env(string:GEMINI_DEFAULT_MODEL)%'
 
@@ -33,10 +39,14 @@ services:
             $jsonlFile: '%app.jsonl_file%'
             $defaultModel: '%app.gemini_default_model%'
 
-    App\Service\GeminiMusicAnalyzer:
+    App\Service\ProfileExpertiseEngine:
         arguments:
             $apiKey: '%app.gemini_api_key%'
             $defaultModel: '%app.gemini_default_model%'
             $cacheDir: '%app.cache_dir%'
             $itemsFile: '%app.items_file%'
             $sourcesFile: '%app.sources_file%'
+
+    App\Service\PlatformCatalogReader:
+        arguments:
+            $dbPath: '%app.platform_db%'

@@ -17,7 +17,7 @@ rendu HTML dans le navigateur + export **JSONL** pour exploitation en masse.
 - 🧩 **Fiche à items typés** avec références cliquables (grounding) par rubrique
 - 💾 **Cache SHA-256** des réponses (rejouable sans réappel API) + `--no-cache` pour forcer
 - 📊 **Suivi de consommation** (tokens, historique) dans l'onglet « Conso & Tokens »
-- 🖥️ **Double interface** : page web (`/`) et CLI (`app:analyze-song`)
+- 🖥️ **Double interface** : page web (`/`) et CLI (`app:expertise-song`)
 - 🔒 **Secrets hors dépôt** : `.env` / `.env.local` gitignorés, jamais commités
 
 ## 🚀 Démarrage rapide
@@ -30,7 +30,7 @@ cp .env.example .env.local        # puis renseigner GEMINI_API_KEY="AIza..."
 php -S localhost:8000 -t public    # → http://localhost:8000/
 
 # 3. Ou en ligne de commande
-php bin/console app:analyze-song "La maladie d'amour" "Michel Sardou" "" --no-cache
+php bin/console app:expertise-song "La maladie d'amour" "Michel Sardou" "" --no-cache
 ```
 
 > ⚠️ La clé API commence par `AIza…`. Ne jamais la coller dans un chat ni la committer.
@@ -46,9 +46,9 @@ config/
   packages/, bundles.php      configuration Symfony standard
 src/
   Controller/ExpertiseController.php   page unique : formulaire + fiche + onglet conso
-  Command/AnalyzeSongCommand.php       CLI app:analyze-song → append JSONL
+  Command/AnalyzeSongCommand.php       CLI app:expertise-song → append JSONL
   Service/
-    GeminiMusicAnalyzer.php          cœur : appel generateContent, parsing, grounding, cache
+    ProfileExpertiseEngine.php          cœur : appel generateContent, parsing, grounding, cache
     PromptLoader.php                 charge le prompt sans fallback silencieux
     StatsTracker.php                 stats tokens / historique (var/)
 templates/expertise/index.html.twig    rendu de la fiche (table des rubriques)
@@ -58,7 +58,7 @@ var/                                   cache SHA-256, stats, export JSONL (gitig
 
 ```mermaid
 flowchart LR
-    A[Formulaire web / CLI] --> B[GeminiMusicAnalyzer::analyze]
+    A[Formulaire web / CLI] --> B[ProfileExpertiseEngine::analyze]
     B --> C{Cache SHA-256 ?}
     C -- oui --> E[Fiche]
     C -- non --> D[API Gemini + Search Grounding]
@@ -85,11 +85,11 @@ flowchart LR
 | `8` / `9` | Autres voix / Instruments | listes |
 
 L'ordre canonique est `CLES_ORDRE` et les libellés d'affichage `RUBRIQUES`
-dans `src/Service/GeminiMusicAnalyzer.php` (la table Twig itère sur `RUBRIQUES`).
+dans `src/Service/ProfileExpertiseEngine.php` (la table Twig itère sur `RUBRIQUES`).
 
 ### 🎸 Item 5a — Capo
 
-Défini dans le contrat déclaratif `config/items.json` (clé `"5a"`), injecté dans le prompt `config/prompts/prompt.txt` via les tokens `{{ITEMS_KEYS}}` / `{{ITEMS_DEFS}}` :
+Défini dans le contrat déclaratif `contracts/PROFILE_ITEMS.json` (clé `"5a"`), injecté dans le prompt `contracts/engines/gemini.v1.txt` via les tokens `{{ITEMS_KEYS}}` / `{{ITEMS_DEFS}}` :
 le modèle cherche les mentions de capo/capodastre sur grilles et partitions,
 renvoie la case (`"capo 3"`, `"aucun"`…) et précise dans `detail` si la case est
 **attestée** ou **déduite** par transposition (formes d'accords ouvertes + capo).
@@ -105,9 +105,9 @@ Clé `"5b"` dans le prompt : accordage usuel du morceau (`"standard (EADGBE)"`, 
 
 | Fichier | Rôle |
 |---|---|
-| `config/prompts/prompt.txt` | prompt système éditable ; tokens `{{ITEMS_KEYS}}`, `{{ITEMS_DEFS}}`, `{{SOURCES_HINT}}` remplacés à chaque chargement |
-| `config/items.json` | contrat des items (ordre, libellés, types, `enabled`, `llm`, `description`) + **whitelist/blacklist d'items** |
-| `config/sources.json` | **whitelist/blacklist de domaines sources** (match `exact`/`subdomains`, blacklist `exclude`/`penalize`) — filtre les références (grounding + URLs du LLM) et alimente le hint du prompt |
+| `contracts/engines/gemini.v1.txt` | prompt système éditable ; tokens `{{ITEMS_KEYS}}`, `{{ITEMS_DEFS}}`, `{{SOURCES_HINT}}` remplacés à chaque chargement |
+| `contracts/PROFILE_ITEMS.json` | contrat des items (ordre, libellés, types, `enabled`, `llm`, `description`) + **whitelist/blacklist d'items** |
+| `contracts/PROFILE_SOURCES.json` | **whitelist/blacklist de domaines sources** (match `exact`/`subdomains`, blacklist `exclude`/`penalize`) — filtre les références (grounding + URLs du LLM) et alimente le hint du prompt |
 
 Le cache des réponses est keyé par le **hash du prompt généré** : modifier `items.json`/`sources.json` change le prompt, donc invalide automatiquement le cache. Historique complet via git.
 

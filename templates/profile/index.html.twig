@@ -129,6 +129,19 @@
             <label for="duree">Durée <span class="opt">(optionnel)</span></label>
             <input type="text" id="duree" name="duree" placeholder="Ex. 02:52" value="{{ duree }}">
         </div>
+        {% if catalogEnabled and catalogAll is not empty %}
+            <div class="field">
+                <label for="sha">Catalogue plateforme <span class="opt">(lecture seule — ancre sha256/empreinte)</span></label>
+                <select id="sha" name="sha" onchange="this.form.submit()">
+                    <option value="">— choisir une version du catalogue —</option>
+                    {% for m in catalogAll %}
+                        <option value="{{ m.audio_sha256 }}" {{ catalogSong and catalogSong.audio_sha256 == m.audio_sha256 ? 'selected' : '' }}>
+                            {{ m.title }} — {{ m.artist }} (#{{ m.id }})
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+        {% endif %}
         <div class="field">
             <label for="model">Modèle Gemini</label>
             <select id="model" name="model">
@@ -149,6 +162,18 @@
                 Ignorer le cache local (forcer un nouvel appel API)
             </label>
         </div>
+        {% if catalogEnabled and catalogMatches is not empty %}
+            <fieldset class="catalog-box">
+                <legend>Versions trouvées dans le catalogue plateforme (lecture seule)</legend>
+                {% for m in catalogMatches %}
+                    <label class="catalog-item">
+                        <input type="radio" name="sha" value="{{ m.audio_sha256 }}" {{ catalogSong and catalogSong.audio_sha256 == m.audio_sha256 ? 'checked' : '' }} onchange="this.form.submit()">
+                        #{{ m.id }} — {{ m.title }} — {{ m.artist }}
+                        <code>{{ m.audio_sha256|slice(0, 12) }}…</code>
+                    </label>
+                {% endfor %}
+            </fieldset>
+        {% endif %}
     </form>
 
     {% if bundle and jsonlLine %}
@@ -158,6 +183,12 @@
                 Modèle : {{ bundle.model }} · {{ bundle.from_cache ? 'Cache local' : 'Appel API' }} · {{ (bundle.usage.total_tokens ?? 0) }} tok
             </span>
         </div>
+        {% if bundle.audio_sha256 %}
+            <div class="audio-anchor">
+                🎵 Ancre catalogue (lecture seule) — <code>sha256 {{ bundle.audio_sha256|slice(0, 16) }}…</code>
+                {% if bundle.audio_fingerprint %} · <code>fp {{ bundle.audio_fingerprint|slice(0, 16) }}…</code>{% endif %}
+            </div>
+        {% endif %}
 
         <table>
             <thead>
