@@ -98,7 +98,8 @@ final class ItemsConfig
         }
         $active = array_filter($active, static fn (array $it) => $it['enabled']);
 
-        $ids = array_keys($active);
+        // array_keys caste les clés numériques ("5") en int : on force string
+        $ids = array_map('strval', array_keys($active));
         $labels = array_map(static fn (array $it) => $it['label'], $active);
         $llmIds = array_values(array_filter($ids, static fn (string $id) => $active[$id]['llm']));
 
