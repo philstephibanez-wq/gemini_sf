@@ -204,8 +204,8 @@
                         </li>
                     {% endfor %}
                 </ul>
+                <p class="src-filtrees-note">Consultés mais non retenus comme références ({{ filtreees|length }}) :</p>
                 {% if filtreees is not empty %}
-                    <p class="src-filtrees-note">Consultés mais non retenus comme références ({{ filtreees|length }}) :</p>
                     <ul class="src-filtrees">
                         {% for src in filtreees %}
                             <li>
@@ -215,6 +215,8 @@
                             </li>
                         {% endfor %}
                     </ul>
+                {% else %}
+                    <p class="src-filtrees-note"><em>Aucune source filtrée (tout était whitelisté).</em></p>
                 {% endif %}
             </details>
         {% endif %}
