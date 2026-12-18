@@ -241,6 +241,7 @@ final readonly class GeminiMusicAnalyzer
             'items'      => $enriched['items'],
             'sources'    => $enriched['sources'],
             'sources_filtrees' => $enriched['sources_filtrees'] ?? [],
+            'sources_stats' => $enriched['sources_stats'] ?? ['total_grounding' => 0, 'retenues' => 0, 'filtrees' => 0],
             'usage'      => [
                 'prompt_tokens'     => $pTok,
                 'candidates_tokens' => $cTok,
@@ -278,6 +279,7 @@ final readonly class GeminiMusicAnalyzer
             'items'      => $bundle['items'],
             'sources'    => $bundle['sources'],
             'sources_filtrees' => $bundle['sources_filtrees'] ?? [],
+            'sources_stats' => $bundle['sources_stats'] ?? null,
         ];
 
         return json_encode($enregistrement, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
@@ -477,6 +479,7 @@ final readonly class GeminiMusicAnalyzer
         $indexedChunks = [];
         $sources = [];
         $sourcesFiltrees = [];
+        $groundingTotal = count($chunks);
         $seenGlobalUrl = [];
         $labelCountsGlobal = [];
 
@@ -603,6 +606,11 @@ final readonly class GeminiMusicAnalyzer
         return [
             'sources' => $sources,
             'sources_filtrees' => $sourcesFiltrees,
+            'sources_stats' => [
+                'total_grounding' => $groundingTotal,
+                'retenues' => count($sources),
+                'filtrees' => count($sourcesFiltrees),
+            ],
             'items'   => $itemsEnrichis,
         ];
     }
