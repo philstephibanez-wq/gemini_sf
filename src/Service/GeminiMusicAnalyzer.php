@@ -241,7 +241,7 @@ final readonly class GeminiMusicAnalyzer
             'items'      => $enriched['items'],
             'sources'    => $enriched['sources'],
             'sources_filtrees' => $enriched['sources_filtrees'] ?? [],
-            'sources_stats' => $enriched['sources_stats'] ?? ['total_grounding' => 0, 'retenues' => 0, 'filtrees' => 0],
+            'sources_stats' => $enriched['sources_stats'] ?? ['grounding_chunks' => 0, 'urls_modele' => 0, 'retenues' => 0, 'filtrees' => 0],
             'usage'      => [
                 'prompt_tokens'     => $pTok,
                 'candidates_tokens' => $cTok,
@@ -480,6 +480,7 @@ final readonly class GeminiMusicAnalyzer
         $sources = [];
         $sourcesFiltrees = [];
         $groundingTotal = count($chunks);
+        $urlsModeleTotal = 0;
         $seenGlobalUrl = [];
         $labelCountsGlobal = [];
 
@@ -589,11 +590,26 @@ final readonly class GeminiMusicAnalyzer
                 $appendRef((string) $ref['url'], (string) $ref['label']);
             }
 
-            foreach (($item['urls'] ?? []) as $rawUrl) {
+            $urlsModele = is_array($item['urls'] ?? null) ? $item['urls'] : [];
+            $urlsModeleTotal += count($urlsModele);
+            foreach ($urlsModele as $rawUrl) {
                 $u = trim((string) $rawUrl);
-                if ($u !== '' && filter_var($u, FILTER_VALIDATE_URL) && SourcesConfig::isAllowed($this->sourcesFile, $u)) {
-                    $appendRef($u, $this->formatLinkLabel($u));
+                if ($u === '' || !filter_var($u, FILTER_VALIDATE_URL)) {
+                    continue;
                 }
+                if (!SourcesConfig::isAllowed($this->sourcesFile, $u)) {
+                    if (!isset($seenGlobalUrl[$u])) {
+                        $seenGlobalUrl[$u] = true;
+                        $sourcesFiltrees[] = [
+                            'title' => $u,
+                            'label' => $this->formatLinkLabel($u),
+                            'url'   => $u,
+                            'motif' => SourcesConfig::isPenalized($this->sourcesFile, $u) ? 'blacklist (pénalisé)' : 'hors whitelist',
+                        ];
+                    }
+                    continue;
+                }
+                $appendRef($u, $this->formatLinkLabel($u));
             }
 
             $itemsEnrichis[$cle] = [
@@ -607,7 +623,8 @@ final readonly class GeminiMusicAnalyzer
             'sources' => $sources,
             'sources_filtrees' => $sourcesFiltrees,
             'sources_stats' => [
-                'total_grounding' => $groundingTotal,
+                'grounding_chunks' => $groundingTotal,
+                'urls_modele' => $urlsModeleTotal,
                 'retenues' => count($sources),
                 'filtrees' => count($sourcesFiltrees),
             ],

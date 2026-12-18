@@ -195,7 +195,7 @@
             <details class="sources-box">
                 {% set filtreees = bundle.sources_filtrees|default([]) %}
                 {% set sstats = bundle.sources_stats|default(null) %}
-                <summary>Toutes les sources web consultées ({{ bundle.sources|length + filtreees|length }}){% if sstats %} — {{ sstats.total_grounding }} reçues du grounding, {{ sstats.retenues }} retenues, {{ sstats.filtrees }} filtrées{% endif %}</summary>
+                <summary>Toutes les sources web consultées ({{ bundle.sources|length + filtreees|length }}){% if sstats %} — {{ sstats.grounding_chunks|default(0) }} chunks grounding + {{ sstats.urls_modele|default(0) }} URLs du modèle → {{ sstats.retenues }} retenues, {{ sstats.filtrees }} filtrées{% endif %}</summary>
                 <ul>
                     {% for src in bundle.sources %}
                         <li>
