@@ -240,6 +240,7 @@ final readonly class GeminiMusicAnalyzer
             'interprete' => $interprete,
             'items'      => $enriched['items'],
             'sources'    => $enriched['sources'],
+            'sources_filtrees' => $enriched['sources_filtrees'] ?? [],
             'usage'      => [
                 'prompt_tokens'     => $pTok,
                 'candidates_tokens' => $cTok,
@@ -276,6 +277,7 @@ final readonly class GeminiMusicAnalyzer
             'timestamp'  => $bundle['cached_at'],
             'items'      => $bundle['items'],
             'sources'    => $bundle['sources'],
+            'sources_filtrees' => $bundle['sources_filtrees'] ?? [],
         ];
 
         return json_encode($enregistrement, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
@@ -474,6 +476,7 @@ final readonly class GeminiMusicAnalyzer
 
         $indexedChunks = [];
         $sources = [];
+        $sourcesFiltrees = [];
         $seenGlobalUrl = [];
         $labelCountsGlobal = [];
 
@@ -501,8 +504,21 @@ final readonly class GeminiMusicAnalyzer
         foreach ($chunks as $idx => $chunk) {
             $uri   = trim((string) ($chunk['web']['uri'] ?? ''));
             $title = trim((string) ($chunk['web']['title'] ?? ''));
-            // Whitelist/blacklist déclarative des domaines sources (config/sources.json)
-            if ($uri === '' || !SourcesConfig::isAllowed($this->sourcesFile, $uri)) {
+            // Whitelist/blacklist déclarative des domaines sources (config/sources.json).
+            // Consulté mais NON retenu -> gardé à part (liste exhaustive "consultés").
+            if ($uri === '') {
+                continue;
+            }
+            if (!SourcesConfig::isAllowed($this->sourcesFile, $uri)) {
+                if (!isset($seenGlobalUrl[$uri])) {
+                    $seenGlobalUrl[$uri] = true;
+                    $sourcesFiltrees[] = [
+                        'title' => $title !== '' ? $title : $uri,
+                        'label' => $this->formatLinkLabel($uri, $title),
+                        'url'   => $uri,
+                        'motif' => SourcesConfig::isPenalized($this->sourcesFile, $uri) ? 'blacklist (pénalisé)' : 'hors whitelist',
+                    ];
+                }
                 continue;
             }
             $baseLabel = $this->formatLinkLabel($uri, $title);
@@ -586,6 +602,7 @@ final readonly class GeminiMusicAnalyzer
 
         return [
             'sources' => $sources,
+            'sources_filtrees' => $sourcesFiltrees,
             'items'   => $itemsEnrichis,
         ];
     }

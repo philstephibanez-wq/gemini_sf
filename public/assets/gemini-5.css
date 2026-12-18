@@ -522,3 +522,8 @@ pre.jsonl {
 .kpi-val.accent {
   color: #60a5fa;
 }
+/* Sources consultées mais non retenues (hors whitelist / blacklist) */
+.src-filtrees-note { color: #9aa7b4; font-size: .85rem; margin: .6rem 0 .2rem; }
+.src-filtrees { list-style: none; padding-left: 1rem; opacity: .75; }
+.src-filtrees .src-filtre { color: #9aa7b4; text-decoration: line-through; }
+.src-motif { color: #e07a7a; font-size: .8rem; }
