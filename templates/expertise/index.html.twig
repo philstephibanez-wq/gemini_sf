@@ -191,9 +191,9 @@
             </tbody>
         </table>
 
-        {% if bundle.sources is not empty %}
+        {% set filtreees = bundle.sources_filtrees|default([]) %}
+        {% if bundle.sources is not empty or filtreees is not empty %}
             <details class="sources-box">
-                {% set filtreees = bundle.sources_filtrees|default([]) %}
                 {% set sstats = bundle.sources_stats|default(null) %}
                 <summary>Toutes les sources web consultées ({{ bundle.sources|length + filtreees|length }}){% if sstats %} — {{ sstats.grounding_chunks|default(0) }} chunks grounding + {{ sstats.urls_modele|default(0) }} URLs du modèle → {{ sstats.retenues }} retenues, {{ sstats.filtrees }} filtrées{% endif %}</summary>
                 <ul>
