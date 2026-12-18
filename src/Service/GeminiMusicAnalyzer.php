@@ -295,7 +295,7 @@ final readonly class GeminiMusicAnalyzer
         $this->statsTracker->ensureCacheDir();
         $norm = static fn(string $s): string => mb_strtolower(trim(preg_replace('/\s+/', ' ', $s) ?? $s), 'UTF-8');
         $key = implode('|', [
-            'agnostique-v2', // v2 : la whitelist/blacklist des sources (config/sources.json) fait partie de la clé
+            'agnostique-v3', // v2 : hash sources.json dans la clé ; v3 : résolution des redirects vertexaisearch avant filtrage
             hash('sha256', $systemInstruction),
             is_file($this->sourcesFile) ? hash_file('sha256', $this->sourcesFile) : 'no-sources',
             $norm($model),
