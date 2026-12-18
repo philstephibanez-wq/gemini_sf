@@ -471,6 +471,24 @@ final readonly class GeminiMusicAnalyzer
      * @param array<string, array<string, mixed>> $items
      * @return array{sources: array<int, array{title: string, label: string, url: string}>, items: array<string, array<string, mixed>>}
      */
+    /**
+     * Host effectif d'une URL de source : les redirects Google
+     * (vertexaisearch.cloud.google.com/grounding-api-redirect/...) sont résolus
+     * (HEAD + cache resolved_hosts.json) pour matcher la whitelist sur le VRAI domaine.
+     */
+    private function effectiveHost(string $uri): ?string
+    {
+        $host = parse_url($uri, PHP_URL_HOST);
+        if (!is_string($host) || $host === '') {
+            return null;
+        }
+        $host = strtolower($host);
+        if (str_contains($host, 'vertexaisearch.cloud.google.com')) {
+            return $this->resolveRedirectHost($uri) ?? $host;
+        }
+        return $host;
+    }
+
     private function enrichGrounding(array $decodedResponse, array $items): array
     {
         $meta     = $decodedResponse['candidates'][0]['groundingMetadata'] ?? [];
@@ -514,14 +532,15 @@ final readonly class GeminiMusicAnalyzer
             if ($uri === '') {
                 continue;
             }
-            if (!SourcesConfig::isAllowed($this->sourcesFile, $uri)) {
+            $effHost = $this->effectiveHost($uri);
+            if ($effHost === null || !SourcesConfig::isAllowedHost($this->sourcesFile, $effHost)) {
                 if (!isset($seenGlobalUrl[$uri])) {
                     $seenGlobalUrl[$uri] = true;
                     $sourcesFiltrees[] = [
                         'title' => $title !== '' ? $title : $uri,
                         'label' => $this->formatLinkLabel($uri, $title),
                         'url'   => $uri,
-                        'motif' => SourcesConfig::isPenalized($this->sourcesFile, $uri) ? 'blacklist (pénalisé)' : 'hors whitelist',
+                        'motif' => ($effHost !== null && SourcesConfig::isPenalizedHost($this->sourcesFile, $effHost)) ? 'blacklist (pénalisé)' : 'hors whitelist',
                     ];
                 }
                 continue;
@@ -598,14 +617,15 @@ final readonly class GeminiMusicAnalyzer
                 if ($u === '' || !filter_var($u, FILTER_VALIDATE_URL)) {
                     continue;
                 }
-                if (!SourcesConfig::isAllowed($this->sourcesFile, $u)) {
+                $effHost = $this->effectiveHost($u);
+                if ($effHost === null || !SourcesConfig::isAllowedHost($this->sourcesFile, $effHost)) {
                     if (!isset($seenGlobalUrl[$u])) {
                         $seenGlobalUrl[$u] = true;
                         $sourcesFiltrees[] = [
                             'title' => $u,
                             'label' => $this->formatLinkLabel($u),
                             'url'   => $u,
-                            'motif' => SourcesConfig::isPenalized($this->sourcesFile, $u) ? 'blacklist (pénalisé)' : 'hors whitelist',
+                            'motif' => ($effHost !== null && SourcesConfig::isPenalizedHost($this->sourcesFile, $effHost)) ? 'blacklist (pénalisé)' : 'hors whitelist',
                         ];
                     }
                     continue;

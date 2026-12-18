@@ -23,9 +23,13 @@ final class SourcesConfig
     public static function isAllowed(string $file, string $url): bool
     {
         $host = self::host($url);
-        if ($host === null) {
-            return false;
-        }
+        return $host !== null && self::isAllowedHost($file, $host);
+    }
+
+    /** true si le host (déjà résolu, sans redirect) est acceptable */
+    public static function isAllowedHost(string $file, string $host): bool
+    {
+        $host = strtolower($host);
         $data = self::load($file);
         foreach ($data['blacklist'] as $b) {
             if ($b['mode'] !== 'exclude') {
@@ -50,9 +54,12 @@ final class SourcesConfig
     public static function isPenalized(string $file, string $url): bool
     {
         $host = self::host($url);
-        if ($host === null) {
-            return false;
-        }
+        return $host !== null && self::isPenalizedHost($file, $host);
+    }
+
+    public static function isPenalizedHost(string $file, string $host): bool
+    {
+        $host = strtolower($host);
         foreach (self::load($file)['blacklist'] as $b) {
             if ($b['mode'] === 'penalize' && self::matches($host, $b['domain'], $b['match'])) {
                 return true;
