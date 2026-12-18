@@ -15,7 +15,7 @@ final readonly class GeminiMusicAnalyzer
 {
     /** @var list<non-empty-string> */
     private const array CLES_ORDRE = [
-        '1', '1a', '1b', '1c', '2', '3', '4', '5', '5a', '6', '7', '8', '9',
+        '1', '1a', '1b', '1c', '2', '3', '4', '5', '5a', '5b', '6', '7', '8', '9',
     ];
 
     public const array RUBRIQUES = [
@@ -28,6 +28,7 @@ final readonly class GeminiMusicAnalyzer
         '4'  => '4 — Tempo et unité de pulsation',
         '5'  => '5 — Tonalité',
         '5a' => '5a — Capo (capodastre et case)',
+        '5b' => '5b — Accordage (tuning)',
         '6'  => '6 — Genre et sous-genre',
         '7'  => '7 — Voix principale',
         '8'  => '8 — Autres voix',
@@ -534,7 +535,7 @@ final readonly class GeminiMusicAnalyzer
             if ($segText === '' || !is_array($chunkIds)) {
                 continue;
             }
-            if (preg_match_all('/"(1a|1b|1c|5a|[1-9])"\s*:/', $segText, $m)) {
+            if (preg_match_all('/"(1a|1b|1c|5a|5b|[1-9])"\s*:/', $segText, $m)) {
                 foreach ($m[1] as $cleDetectee) {
                     foreach ($chunkIds as $cid) {
                         if (isset($indexedChunks[(int) $cid])) {

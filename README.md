@@ -6,7 +6,7 @@
 
 Mini-application **Symfony 8** (`ezstudio/music-doc-gemini`) qui interroge l'**API Gemini**
 avec *Google Search Grounding* pour documenter une chanson et produit une **fiche structurée**
-(items `1`, `1a`, `1b`, `1c`, `2`, `3`, `4`, `5`, **`5a`**, `6`, `7`, `8`, `9`) :
+(items `1`, `1a`, `1b`, `1c`, `2`, `3`, `4`, `5`, **`5a`**, **`5b`**, `6`, `7`, `8`, `9`) :
 rendu HTML dans le navigateur + export **JSONL** pour exploitation en masse.
 
 ---
@@ -79,6 +79,7 @@ flowchart LR
 | `4` | Tempo | `{bpm, unit}` |
 | `5` | Tonalité écrite | `{tonic, mode}` |
 | **`5a`** | **Capo (capodastre + case)** | **chaîne** — ex. `"capo 3"`, `"aucun"` |
+| **`5b`** | **Accordage (tuning)** | **chaîne** — ex. `"standard (EADGBE)"`, `"Drop D"`, `"DADGAD"` |
 | `6` | Genre | liste |
 | `7` | Voix principale | chaîne |
 | `8` / `9` | Autres voix / Instruments | listes |
@@ -95,6 +96,10 @@ renvoie la case (`"capo 3"`, `"aucun"`…) et précise dans `detail` si la case 
 
 *Exemple validé en conditions réelles* — « La maladie d'amour » (Michel Sardou) :
 `5` = Mi bémol majeur, `5a` = « Capo 3e case (formes de Do majeur) » → Do + 3 demi-tons = Mi bémol ✔
+
+### 🎸 Item 5b — Accordage (tuning)
+
+Clé `"5b"` dans le prompt : accordage usuel du morceau (`"standard (EADGBE)"`, `"Drop D"`, `"Open G"`, `"DADGAD"`…), `"standard (EADGBE)"` par défaut si rien n'est attesté. **Règle de cohérence** : le capo (`5a`) s'interprète dans l'accordage donné par `5b`, jamais en standard implicite.
 
 ## ⚙️ Configuration
 
